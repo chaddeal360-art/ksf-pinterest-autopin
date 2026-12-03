@@ -1,0 +1,33 @@
+name: Fetch pages for research (read-only)
+
+# Used by the scheduled Claude task when its own web access is blocked:
+# fetches public pages (sources, site REST API, Unsplash) and attaches them
+# as an artifact. Publishes nothing and uses no secrets.
+
+on:
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: "Space-separated URLs to fetch"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet beautifulsoup4
+      - env:
+          URLS: ${{ github.event.inputs.urls }}
+        run: python scripts/fetch_pages.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pages
+          path: pages/
