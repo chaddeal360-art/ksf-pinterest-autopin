@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-08",
+  "title": "Pet Toy Storage: 8 Bins and Baskets Sized for Chews, Plush Toys and Balls",
+  "slug": "pet-toy-storage",
+  "categories": [15],
+  "excerpt": "Keep four or five toys out in one low basket, rotate the rest weekly from a lidded bin, and give chews, plush toys, balls and tug toys their own containers so worn-out toys get spotted fast.",
+  "focus_keyword": "pet toy storage",
+  "meta_description": "Pet toy storage that stays tidy: one low basket for 4 or 5 toys, a lidded rotation bin, and separate homes for chews, plush toys, balls and tug toys.",
+  "hero": {
+    "unsplash": "1627376617965-b8c29ca91aca",
+    "crop": [0, 0.26, 1, 0.5],
+    "alt": "A golden retriever puppy asleep on a dark blue sofa",
+    "filename": "pet-toy-storage-golden-puppy-sofa.jpg"
+  },
+  "pin": {
+    "unsplash": "1627376617965-b8c29ca91aca",
+    "crop": [0, 0.2, 1, 0.66],
+    "kicker": "Pets + Storage",
+    "title_lines": ["Pet Toy Storage", "8 Bins and Baskets"],
+    "subtitle": "Sized for chews, plush toys and balls",
+    "alt": "Pet toy storage pin: a golden retriever puppy on a sofa with bins and baskets sized for chews, plush toys and balls",
+    "description": "Pet toy storage that stays tidy: keep 4 or 5 toys out in one low basket, rotate the rest weekly from a lidded bin, and give chews, plush toys, balls and tug toys their own containers so worn-out toys get spotted fast."
+  }
+}
