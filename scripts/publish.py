@@ -278,6 +278,35 @@ def update_post(site, slug, state, done, dry):
     print(f"Updated {slug}: post {rec['post_id']} {res.get('link')}")
 
 
+def restyle_post(site, slug, dry):
+    """Apply scripts/gift_style.html (gift-guide look) to any existing post by slug,
+    editing its live content in place. Re-running replaces the old style block."""
+    import re
+    pw = os.environ.get("WP_APP_PASSWORD", "").strip()
+    if not pw:
+        sys.exit("WP_APP_PASSWORD is not set.")
+    wp = WP(site, os.environ.get("WP_USER", "admin"), pw)
+    st, res = wp.json("GET", f"posts?slug={slug}&context=edit&status=publish,future,draft")
+    if st != 200 or not isinstance(res, list) or not res:
+        sys.exit(f"{slug}: could not read post ({st}) {str(res)[:200]}")
+    post = res[0]
+    raw = post["content"]["raw"]
+    with open(os.path.join(os.path.dirname(__file__), "gift_style.html")) as f:
+        style = f.read()
+    raw = re.sub(r"<style>(?:(?!</style>).)*ksfNudge(?:(?!</style>).)*</style>", "", raw, flags=re.S)
+    if 'class="ksf ksf-article"' not in raw and "ksf-gift" not in raw:
+        sys.exit(f"{slug}: no ksf-article wrapper found; not changing it.")
+    raw = raw.replace('class="ksf ksf-article"', 'class="ksf ksf-article ksf-gift"', 1)
+    raw = raw.replace("<!-- wp:html -->", "<!-- wp:html -->" + style, 1)
+    if dry:
+        print(f"DRY RUN restyle {slug}: post {post['id']}, {len(raw)} chars")
+        return
+    st, res = wp.json("POST", f"posts/{post['id']}", {"content": raw})
+    if st != 200:
+        sys.exit(f"Restyling {slug} failed ({st}): {str(res)[:300]}")
+    print(f"Restyled {slug}: post {post['id']} {res.get('link')}")
+
+
 def main():
     site = os.environ.get("SITE_URL", "https://kindredspacefinds.com").rstrip("/")
     dry = os.environ.get("DRY_RUN") == "1"
@@ -297,6 +326,9 @@ def main():
         print(f"WordPress login OK as {me.get('username')} ({', '.join(me.get('roles', []))}).")
         return
 
+    rs = os.environ.get("RESTYLE_SLUG", "").strip()
+    if rs:
+        return restyle_post(site, rs, dry)
     upd = os.environ.get("UPDATE_SLUG", "").strip()
     if upd:
         return update_post(site, upd, state, done, dry)

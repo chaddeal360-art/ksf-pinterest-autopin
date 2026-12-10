@@ -17,6 +17,10 @@ on:
         description: "Optional: re-send content of this already published post (uploads new images only)"
         default: ""
         required: false
+      restyle_slug:
+        description: "Optional: apply the gift-guide style (scripts/gift_style.html) to this existing post"
+        default: ""
+        required: false
       check_login:
         description: "Only test the WordPress login (1 = yes)"
         default: "0"
@@ -51,6 +55,7 @@ jobs:
           DRY_RUN: ${{ github.event.inputs.dry_run || '0' }}
           ONLY_SLUG: ${{ github.event.inputs.only_slug }}
           UPDATE_SLUG: ${{ github.event.inputs.update_slug }}
+          RESTYLE_SLUG: ${{ github.event.inputs.restyle_slug }}
           CHECK_LOGIN: ${{ github.event.inputs.check_login || '0' }}
         run: python scripts/publish.py
 
