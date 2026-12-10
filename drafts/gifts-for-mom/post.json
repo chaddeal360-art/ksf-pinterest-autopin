@@ -1,0 +1,65 @@
+{
+  "date": "2026-12-10",
+  "title": "What to Get Mom for Christmas, Based on What She Loves Most",
+  "slug": "gifts-for-mom",
+  "categories": [
+    14
+  ],
+  "excerpt": "Find Mom's type, coffee lover, cook, gardener, reader, organizer or host, and get two gift ideas for each: one practical, one a little special.",
+  "images": [
+    {
+      "key": "IMG2",
+      "unsplash": "1550523303-e9e27624ed35",
+      "alt": "Coffee in a brown mug",
+      "filename": "gifts-for-mom-coffee.jpg"
+    },
+    {
+      "key": "IMG3",
+      "unsplash": "1636647511729-6703539ba71f",
+      "alt": "Hands chopping vegetables on a wooden cutting board",
+      "filename": "gifts-for-mom-cook.jpg"
+    },
+    {
+      "key": "IMG4",
+      "unsplash": "1724556295090-a777d9a44fc0",
+      "alt": "A woman in a hat picking flowers from a bush",
+      "filename": "gifts-for-mom-garden.jpg"
+    },
+    {
+      "key": "IMG5",
+      "unsplash": "1598024055266-e772a5f8c128",
+      "alt": "A woman in a red shirt reading a book",
+      "filename": "gifts-for-mom-cozy.jpg"
+    },
+    {
+      "key": "IMG6",
+      "unsplash": "1580116270858-8a0d62b15426",
+      "alt": "Rows of spice jars on a shelf",
+      "filename": "gifts-for-mom-organized.jpg"
+    },
+    {
+      "key": "IMG7",
+      "unsplash": "1773754109448-13d2af138059",
+      "alt": "A holiday cheese board with fruit and crackers",
+      "filename": "gifts-for-mom-host.jpg"
+    }
+  ],
+  "focus_keyword": "gifts for mom",
+  "meta_description": "What to get Mom for Christmas based on what she loves: coffee, cooking, gardening, reading, an organized home or hosting, with two picks for each.",
+  "hero": {
+    "unsplash": "1461092678334-1aa3ab3543ce",
+    "alt": "A woman tying a ribbon on a red gift box near a lit Christmas tree",
+    "filename": "gifts-for-mom-wrapping-gift.jpg"
+  },
+  "pin": {
+    "unsplash": "1461092678334-1aa3ab3543ce",
+    "kicker": "Holiday Gift Guide",
+    "title_lines": [
+      "What to Get Mom",
+      "This Christmas"
+    ],
+    "subtitle": "Find her type, get two perfect picks",
+    "alt": "Gifts for mom pin: a woman tying a ribbon on a gift, gift ideas based on what she loves",
+    "description": "What to get Mom for Christmas, based on what she loves: coffee, cooking, gardening, reading, an organized home or hosting, with a practical and a special pick for each."
+  }
+}
