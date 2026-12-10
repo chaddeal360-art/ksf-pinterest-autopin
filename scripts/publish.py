@@ -324,6 +324,9 @@ def main():
 
         if wp:
             st, existing = wp.json("GET", f"posts?slug={slug}&status=publish,draft,future,pending&context=edit")
+            if not isinstance(existing, list):
+                print(f"{slug}: slug check returned {st}: {str(existing)[:300]}")
+                existing = []
             if st == 200 and existing:
                 done[slug] = {"post_id": existing[0]["id"], "link": existing[0]["link"],
                               "note": "already on site, skipped"}
