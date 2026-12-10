@@ -231,6 +231,53 @@ def drafts():
     return sorted(out, key=lambda p: p.get("date", ""))
 
 
+def update_post(site, slug, state, done, dry):
+    """Re-send content.html of an already published post. Uploads only the extra
+    images (post.json "images"); HERO and PIN keep their existing media."""
+    post = next((p for p in drafts() if p["slug"] == slug), None)
+    if not post or slug not in done or "post_id" not in done[slug]:
+        sys.exit(f"{slug}: no draft folder or not in state/published.json")
+    with open(os.path.join(post["_dir"], "content.html")) as f:
+        html = f.read()
+    extras = {e["key"].upper(): e for e in post.get("images", [])}
+    if dry:
+        os.makedirs(OUT, exist_ok=True)
+        for key, spec in extras.items():
+            img = build_hero(spec)
+            img.save(os.path.join(OUT, f"{slug}-{key.lower()}.jpg"), "JPEG", quality=88)
+            print("Built", key, img.size)
+        print(f"DRY RUN update {slug}: {len(extras)} new image(s)")
+        return
+    pw = os.environ.get("WP_APP_PASSWORD", "").strip()
+    if not pw:
+        sys.exit("WP_APP_PASSWORD is not set.")
+    wp = WP(site, os.environ.get("WP_USER", "admin"), pw)
+    rec = done[slug]
+    media = rec.setdefault("media", {})
+    for key, mid in list(media.items()):
+        if "{{%s_URL}}" % key in html:
+            st, m = wp.json("GET", f"media/{mid}")
+            if st != 200:
+                sys.exit(f"Could not read media {mid} ({st})")
+            html = html.replace("{{%s_URL}}" % key, m["source_url"])
+    for key, spec in extras.items():
+        if "{{%s_URL}}" % key not in html:
+            continue
+        fname = spec.get("filename") or f"{slug}-{key.lower()}.jpg"
+        mid, url = wp.upload(jpeg(build_hero(spec), 86), fname, spec["alt"])
+        media[key] = mid
+        html = html.replace("{{%s_URL}}" % key, url)
+        print(f"Uploaded {key}: media {mid} {url}")
+    if "{{" in html:
+        sys.exit("Unfilled placeholder left in content; not updating.")
+    st, res = wp.json("POST", f"posts/{rec['post_id']}", {"content": html})
+    if st != 200:
+        sys.exit(f"Updating {slug} failed ({st}): {str(res)[:400]}")
+    rec["updated_at"] = dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+    save_state(state)
+    print(f"Updated {slug}: post {rec['post_id']} {res.get('link')}")
+
+
 def main():
     site = os.environ.get("SITE_URL", "https://kindredspacefinds.com").rstrip("/")
     dry = os.environ.get("DRY_RUN") == "1"
@@ -249,6 +296,10 @@ def main():
             sys.exit(f"WordPress login failed ({st}): {str(me)[:300]}")
         print(f"WordPress login OK as {me.get('username')} ({', '.join(me.get('roles', []))}).")
         return
+
+    upd = os.environ.get("UPDATE_SLUG", "").strip()
+    if upd:
+        return update_post(site, upd, state, done, dry)
 
     ready = [p for p in drafts()
              if p["slug"] not in done and (p["slug"] == only if only else p.get("date", "9999") <= today)]
