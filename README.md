@@ -7,6 +7,15 @@ Cứ 4 giờ một lần, workflow đọc các bài đã đăng qua WordPress RE
 có link về bài viết. Bài đã pin được ghi vào `state/posted.json`. Trước khi đăng, script còn kiểm tra board: nếu bài đã có pin (do tài khoản khác hoặc đăng tay) thì bỏ qua, nên không bị pin trùng.
 Mỗi lần chạy pin tối đa 2 bài, ưu tiên món ăn và đồ bếp trước (Meal Prep 18, Freezer Meals 19, Gifts in a Jar 20, Kitchen & Pantry 7; đổi bằng variable `PRIORITY_CATEGORIES`), trong mỗi nhóm thì bài cũ trước, vì vậy các bài cũ cũng sẽ được pin dần dần.
 
+## Lịch (15/12/2026)
+
+- Chạy **6 lần mỗi ngày, mỗi lần 1 pin**: 20h, 23h, 2h, 5h, 8h, 10h giờ Việt Nam (8am–10pm giờ miền Đông Mỹ).
+- 2 trong 3 pin là món ăn/bếp, 1 là chủ đề khác; trong mỗi nhóm, bài mới trước. Bỏ qua bài Thanksgiving/Halloween đã hết mùa.
+- Board theo chủ đề, khai báo trong `autopin-config.json` (tự tạo board nếu chưa có). Bài thú cưng vào board riêng.
+- Trước khi pin, script đọc toàn bộ pin trên tài khoản, bài nào đã có pin (RSS, tài khoản khác, đăng tay) thì bỏ qua.
+- **Công tắc**: `"live": false` trong `autopin-config.json` thì lịch chỉ chạy thử, không đăng gì. Đổi thành `true` để đăng thật.
+- Kiểm tra kết nối: Run workflow với `check = 1` (chỉ đọc token và danh sách board).
+
 ## Trạng thái (23/11/2026)
 
 - App Pinterest **Kindred Space Finds Publisher** (ID 1635267) đã có sẵn, đang Trial, yêu cầu Standard đang chờ duyệt.

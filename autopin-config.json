@@ -1,0 +1,70 @@
+{
+  "_note": "Cấu hình ghim Pinterest tự động. live=false: lịch chỉ chạy thử (in ra pin sẽ tạo, không đăng gì). Đổi thành true để đăng thật.",
+  "live": false,
+  "pins_per_run": 1,
+  "food_share": "2 of every 3 pins go to food and kitchen posts, 1 to the other topics",
+  "food_categories": [
+    18,
+    19,
+    20,
+    7
+  ],
+  "skip_title_words": [
+    "thanksgiving",
+    "halloween"
+  ],
+  "boards": {
+    "Easy Meal Prep & Freezer Recipes": {
+      "categories": [
+        18,
+        19,
+        20
+      ],
+      "description": "Easy meal prep, freezer meals and gifts in a jar from Kindred Space Finds."
+    },
+    "Kitchen & Pantry Organization": {
+      "categories": [
+        7
+      ],
+      "description": "Kitchen and pantry organization ideas, storage finds and tips from Kindred Space Finds."
+    },
+    "Pet Care & Pet Home Ideas": {
+      "categories": [
+        15
+      ],
+      "description": "Pet-friendly home ideas, pet storage and care tips from Kindred Space Finds.",
+      "title_words": [
+        "pet",
+        "pets",
+        "dog",
+        "dogs",
+        "cat",
+        "cats",
+        "puppy",
+        "kitten",
+        "litter"
+      ]
+    },
+    "Cleaning, Laundry & Home Care": {
+      "categories": [
+        13,
+        16,
+        12
+      ],
+      "description": "Cleaning, laundry, home maintenance and money-saving tips from Kindred Space Finds."
+    },
+    "Home Organization Ideas": {
+      "categories": [
+        8,
+        9,
+        10,
+        14,
+        15,
+        17,
+        1
+      ],
+      "description": "Home organization and storage ideas for every room from Kindred Space Finds.",
+      "_note": "Kids & Pets posts that are not about pets land here"
+    }
+  }
+}

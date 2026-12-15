@@ -1,15 +1,22 @@
 name: Auto-pin new posts to Pinterest
 
 on:
-  # Paused until the Pinterest app gets Standard access (Trial apps cannot create
-  # public pins). To turn on: add the secrets/variables from README, then uncomment.
-  # schedule:
-  #   - cron: "17 */4 * * *"   # every 4 hours, at :17
+  # 6 runs a day, 1 pin each, at times US readers are on Pinterest.
+  # UTC 13,16,19,22,01,03 = 8am, 11am, 2pm, 5pm, 8pm, 10pm US Eastern
+  #                       = 20h, 23h, 2h, 5h, 8h, 10h Vietnam time.
+  # Scheduled runs only post when "live": true in autopin-config.json;
+  # until then they are dry runs that post nothing.
+  schedule:
+    - cron: "17 1,3,13,16,19,22 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "Only print what would be pinned (1 = yes)"
+        description: "1 = only print what would be pinned, 0 = post, auto = follow autopin-config.json"
         default: "1"
+        required: false
+      check:
+        description: "1 = only check the Pinterest token and list boards (posts nothing)"
+        default: "0"
         required: false
 
 permissions:
@@ -36,14 +43,12 @@ jobs:
           PINTEREST_APP_SECRET: ${{ secrets.PINTEREST_APP_SECRET }}
           PINTEREST_REFRESH_TOKEN: ${{ secrets.PINTEREST_REFRESH_TOKEN }}
           PINTEREST_ACCESS_TOKEN: ${{ secrets.PINTEREST_ACCESS_TOKEN }}
-          PINTEREST_BOARD_ID: ${{ vars.PINTEREST_BOARD_ID }}
           PINTEREST_API_BASE: ${{ vars.PINTEREST_API_BASE }}
-          BOARD_MAP: ${{ vars.BOARD_MAP }}
           SITE_URL: ${{ vars.SITE_URL || 'https://kindredspacefinds.com' }}
-          MAX_PINS_PER_RUN: ${{ vars.MAX_PINS_PER_RUN || '2' }}
+          MAX_PINS_PER_RUN: ${{ vars.MAX_PINS_PER_RUN }}
           ONLY_AFTER: ${{ vars.ONLY_AFTER }}
-          PRIORITY_CATEGORIES: ${{ vars.PRIORITY_CATEGORIES || '18,19,20,7' }}
-          DRY_RUN: ${{ github.event.inputs.dry_run || vars.DRY_RUN || '0' }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'auto' }}
+          CHECK: ${{ github.event.inputs.check || '0' }}
         run: python scripts/autopin.py
 
       - name: Save pinned-post list
@@ -53,5 +58,6 @@ jobs:
             git config user.email "actions@users.noreply.github.com"
             git add state/posted.json
             git commit -m "Record pinned posts"
+            git pull --rebase origin main
             git push
           fi

@@ -11,15 +11,14 @@ Environment variables
       Used to get a fresh access token on every run (recommended).
   PINTEREST_ACCESS_TOKEN
       Alternative to the three above (expires after about 30 days).
-  PINTEREST_BOARD_ID      Default board for every pin (required).
-  BOARD_MAP               Optional JSON: {"<category id>": "<board id>"}.
+  Boards, the live switch and pins per run come from autopin-config.json.
   SITE_URL                Default https://kindredspacefinds.com
-  MAX_PINS_PER_RUN        Default 2.
+  MAX_PINS_PER_RUN        Overrides pins_per_run from the config.
   ONLY_AFTER              Optional ISO date: ignore posts published before it.
   PINTEREST_API_BASE      Set to https://api-sandbox.pinterest.com/v5 to test
                           with a Trial-access app (sandbox token).
-  PRIORITY_CATEGORIES     Category IDs pinned first, default "18,19,20,7".
-  DRY_RUN                 "1" to print what would be pinned without posting.
+  DRY_RUN                 "1" dry run, "0" live, "auto" (default) follows config "live".
+  CHECK                   "1": read-only check of token, account and boards.
 """
 import base64
 import html
@@ -183,15 +182,115 @@ def board_links(board, token):
     return links
 
 
+CONFIG_FILE = os.path.join(ROOT, "autopin-config.json")
+PET_FALLBACK = "Home Organization Ideas"
+
+
+def load_config():
+    try:
+        with open(CONFIG_FILE) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {"live": False, "boards": {}}
+
+
+def board_name_for(post, config):
+    """Board name from autopin-config.json, by category (and title words where set)."""
+    cats = [int(c) for c in post.get("categories", [])]
+    title = clean(post["title"]["rendered"], 300).lower()
+    words = set(re.findall(r"[a-z]+", title))
+    fallback = None
+    for name, rule in config.get("boards", {}).items():
+        if not any(c in rule.get("categories", []) for c in cats):
+            continue
+        need = rule.get("title_words")
+        if need and not words.intersection(need):
+            continue
+        if need:
+            return name  # a title-matched board (pets) wins
+        fallback = fallback or name
+    return fallback
+
+
+def list_boards(token):
+    boards, bookmark = {}, None
+    for _ in range(10):
+        url = f"{PIN_API}/boards?page_size=100" + (f"&bookmark={bookmark}" if bookmark else "")
+        status, data = http("GET", url, headers={"Authorization": f"Bearer {token}"})
+        if status != 200:
+            sys.exit(f"Could not list boards ({status}): {data}")
+        for b in data.get("items", []):
+            boards[b["name"].strip().lower()] = b
+        bookmark = data.get("bookmark")
+        if not bookmark:
+            break
+    return boards
+
+
+def account_links(token):
+    """Links of every pin on the account (all boards), so nothing is pinned twice,
+    whoever made the first pin (RSS auto-publish, another tool, by hand)."""
+    links, bookmark = set(), None
+    for _ in range(30):
+        url = f"{PIN_API}/pins?page_size=100" + (f"&bookmark={bookmark}" if bookmark else "")
+        status, data = http("GET", url, headers={"Authorization": f"Bearer {token}"})
+        if status != 200:
+            sys.exit(f"Could not list the account's pins ({status}); stopping so nothing is pinned twice.")
+        links.update(norm(p.get("link")) for p in data.get("items", []) if p.get("link"))
+        bookmark = data.get("bookmark")
+        if not bookmark:
+            break
+    return links
+
+
+def check():
+    """Read-only check of the Pinterest connection: token, account, boards."""
+    for k in ("PINTEREST_APP_ID", "PINTEREST_APP_SECRET", "PINTEREST_REFRESH_TOKEN", "PINTEREST_ACCESS_TOKEN"):
+        print(f"{k}: {'set' if os.environ.get(k) else 'MISSING'}")
+    print(f"API base: {PIN_API}")
+    token = access_token()
+    status, acct = http("GET", f"{API}/user_account", headers={"Authorization": f"Bearer {token}"})
+    print(f"user_account ({status}): username={acct.get('username')} type={acct.get('account_type')}")
+    boards = list_boards(token)
+    print(f"{len(boards)} board(s):")
+    for b in boards.values():
+        print(f"  {b['id']}  {b['name']}  pins={b.get('pin_count')} privacy={b.get('privacy')}")
+    config = load_config()
+    for name in config.get("boards", {}):
+        print(f"config board '{name}': {'exists' if name.lower() in boards else 'will be created'}")
+    print(f"{len(account_links(token))} distinct link(s) already pinned on the account.")
+
+
+def pick(candidates, done_count, n, food_cats):
+    """Two of every three pins from food/kitchen posts, one from the rest; newest first."""
+    food = [c for c in candidates if any(int(x) in food_cats for x in c[0].get("categories", []))]
+    other = [c for c in candidates if c not in food]
+    food.sort(key=lambda c: c[0].get("date_gmt", ""), reverse=True)
+    other.sort(key=lambda c: c[0].get("date_gmt", ""), reverse=True)
+    out = []
+    for i in range(n):
+        want_food = (done_count + i) % 3 != 2
+        first, second = (food, other) if want_food else (other, food)
+        src = first if first else second
+        if not src:
+            break
+        out.append(src.pop(0))
+    return out
+
+
 def main():
+    if os.environ.get("CHECK") == "1":
+        return check()
+    config = load_config()
     site = os.environ.get("SITE_URL", "https://kindredspacefinds.com").rstrip("/")
-    dry = os.environ.get("DRY_RUN") == "1"
-    max_pins = int(os.environ.get("MAX_PINS_PER_RUN", "2"))
+    mode = os.environ.get("DRY_RUN", "auto")
+    dry = (not config.get("live")) if mode in ("", "auto") else mode == "1"
+    max_pins = int(os.environ.get("MAX_PINS_PER_RUN") or config.get("pins_per_run", 1))
+    preview = int(os.environ.get("PREVIEW", "12"))
     only_after = os.environ.get("ONLY_AFTER", "")
-    default_board = os.environ.get("PINTEREST_BOARD_ID", "")
-    board_map = json.loads(os.environ.get("BOARD_MAP") or "{}")
-    if not default_board and not board_map and not dry:
-        sys.exit("Set PINTEREST_BOARD_ID.")
+    skip_words = [w.lower() for w in config.get("skip_title_words", [])]
+    food_cats = set(config.get("food_categories", [18, 19, 20, 7]))
+    print(f"Mode: {'DRY RUN (nothing is posted)' if dry else 'LIVE'}")
 
     state = load_state()
     done = state.setdefault("posted", {})
@@ -201,76 +300,77 @@ def main():
             continue
         if only_after and post.get("date_gmt", "") < only_after:
             continue
+        title = clean(post["title"]["rendered"], 300).lower()
+        if any(w in title for w in skip_words):
+            continue
         pin = extract_pin(post.get("content", {}).get("rendered", ""))
         if not pin:
             continue
-        board = next((board_map[str(c)] for c in post.get("categories", []) if str(c) in board_map),
-                     default_board)
+        board = board_name_for(post, config) or PET_FALLBACK
         candidates.append((post, pin, board))
 
-    # Priority categories first (food and kitchen by default: Meal Prep 18,
-    # Freezer Meals 19, Gifts in a Jar 20, Kitchen & Pantry 7), then oldest first.
-    prio = [c.strip() for c in os.environ.get("PRIORITY_CATEGORIES", "18,19,20,7").split(",") if c.strip()]
-
-    def rank(c):
-        cats = [str(x) for x in c[0].get("categories", [])]
-        r = min((prio.index(x) for x in cats if x in prio), default=len(prio))
-        return (r, c[0].get("date_gmt", ""))
-
-    candidates.sort(key=rank)
-    batch = candidates[:max_pins]
-    print(f"{len(candidates)} post(s) waiting for a pin; pinning {len(batch)} this run.")
-    if not batch:
+    print(f"{len(candidates)} post(s) waiting for a pin.")
+    if dry:
+        plan = pick(list(candidates), len(done), preview, food_cats)
+        print(f"Next {len(plan)} pins, in order ({max_pins} per run):")
+        for i, (post, pin, board) in enumerate(plan, 1):
+            print(f"  {i:2}. [{board}] {clean(post['title']['rendered'], 90)}")
+        if plan:
+            post, pin, board = plan[0]
+            print("First pin in full:", json.dumps({
+                "board": board, "title": clean(post["title"]["rendered"], 100),
+                "description": clean(pin["description"] or post["excerpt"]["rendered"], 800),
+                "link": post["link"], "image": pin["image"]}, ensure_ascii=False, indent=2))
         return
 
-    token = None if dry else access_token()
+    token = access_token()
+    boards = list_boards(token)
+    existing = account_links(token)
+    fresh = []
+    for post, pin, board in candidates:
+        if norm(post["link"]) in existing:
+            done[str(post["id"])] = {"pin_id": None, "link": post["link"],
+                                     "note": "already pinned on the account, skipped"}
+        else:
+            fresh.append((post, pin, board))
+    save_state(state)
 
-    # Skip posts that already have a pin on the target board (for example one made
-    # by hand or by another tool), so nothing gets pinned twice.
-    existing = {}
-    if token:
-        for board in {b for _, _, b in candidates}:
-            existing[board] = board_links(board, token)
-        fresh = []
-        for post, pin, board in candidates:
-            if norm(post["link"]) in existing.get(board, set()):
-                done[str(post["id"])] = {"pin_id": None, "board_id": board, "link": post["link"],
-                                         "note": "already on board, skipped"}
-                print(f"Post {post['id']} already has a pin on board {board}; skipped.")
-            else:
-                fresh.append((post, pin, board))
-        save_state(state)
-        batch = fresh[:max_pins]
-
-    for post, pin, board in batch:
+    for post, pin, board_name in pick(fresh, len(done), max_pins, food_cats):
+        board = boards.get(board_name.lower())
+        if not board:
+            rule = config.get("boards", {}).get(board_name, {})
+            status, data = http("POST", f"{PIN_API}/boards",
+                                {"name": board_name, "description": rule.get("description", ""),
+                                 "privacy": "PUBLIC"},
+                                {"Authorization": f"Bearer {token}"})
+            if status not in (200, 201) or not data.get("id"):
+                sys.exit(f"Could not create board '{board_name}' ({status}): {data}")
+            print(f"Created board '{board_name}' -> {data['id']}")
+            boards[board_name.lower()] = board = data
         title = clean(post["title"]["rendered"], 100)
-        description = clean(pin["description"] or post["excerpt"]["rendered"], 800)
         body = {
-            "board_id": board,
+            "board_id": board["id"],
             "title": title,
-            "description": description,
+            "description": clean(pin["description"] or post["excerpt"]["rendered"], 800),
             "link": post["link"],
             "alt_text": clean(pin["alt"], 500),
             "media_source": {"source_type": "image_url", "url": pin["image"]},
         }
-        if dry:
-            print("DRY RUN:", json.dumps(body, ensure_ascii=False, indent=2))
-            continue
         status, data = http("POST", f"{PIN_API}/pins", body, {"Authorization": f"Bearer {token}"})
         if status in (200, 201) and data.get("id"):
             done[str(post["id"])] = {
                 "pin_id": data["id"],
-                "board_id": board,
+                "board_id": board["id"],
+                "board": board_name,
                 "link": post["link"],
                 "pinned_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             }
             save_state(state)
-            print(f"Pinned post {post['id']} -> pin {data['id']}: {title}")
+            print(f"Pinned post {post['id']} -> pin {data['id']} on '{board_name}': {title}")
             time.sleep(5)
         else:
             print(f"Failed to pin post {post['id']} ({status}): {data}", file=sys.stderr)
-            if status in (401, 403):
-                sys.exit(1)
+            sys.exit(1)
 
 
 if __name__ == "__main__":
